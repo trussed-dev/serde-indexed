@@ -291,7 +291,7 @@ mod some_keys {
                     ignored: 0,
                     ignored2: 0,
                     bytes: &ByteArray::from([1, 2, 3, 4, 5, 6, 7]),
-                    string: "SomeString".try_into().unwrap(),
+                    string: "SomeString",
                     option: Some(67),
                     vector: Bytes::new(&[1, 2, 3]),
                 }),
