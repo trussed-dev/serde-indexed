@@ -14,6 +14,7 @@ pub struct Input {
 #[derive(Default)]
 pub struct StructAttrs {
     pub auto_index: bool,
+    pub deny_unknown_fields: bool,
     pub offset: usize,
     // pub skip_nones: bool,
 }
@@ -49,15 +50,16 @@ fn parse_meta(attrs: &mut StructAttrs, meta: ParseNestedMeta) -> Result<()> {
     if meta.path.is_ident("auto_index") {
         attrs.auto_index = true;
         Ok(())
+    } else if meta.path.is_ident("deny_unknown_fields") {
+        attrs.deny_unknown_fields = true;
+        Ok(())
     } else if meta.path.is_ident("offset") {
         let value = meta.value()?;
         let offset: LitInt = value.parse()?;
         attrs.offset = offset.base10_parse()?;
         Ok(())
     } else {
-        Err(meta.error(format_args!(
-            "the only accepted struct level attribute is offset"
-        )))
+        Err(meta.error("expected auto_index, deny_unknown_fields or offset"))
     }
 }
 

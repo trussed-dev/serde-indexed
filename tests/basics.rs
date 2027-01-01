@@ -751,3 +751,75 @@ mod index {
         );
     }
 }
+
+mod deny_unknown_fields {
+    use super::*;
+    use serde_test::assert_de_tokens_error;
+
+    #[test]
+    fn explicit_indices() {
+        #[derive(Debug, PartialEq, SerializeIndexed, DeserializeIndexed)]
+        #[serde(deny_unknown_fields)]
+        struct Strict {
+            #[serde(index = 3)]
+            value: u8,
+        }
+
+        assert_tokens(
+            &Strict { value: 42 },
+            &[
+                Token::Map { len: Some(1) },
+                Token::U64(3),
+                Token::U8(42),
+                Token::MapEnd,
+            ],
+        );
+        assert_de_tokens_error::<Strict>(
+            &[
+                Token::Map { len: Some(2) },
+                Token::U64(3),
+                Token::U8(42),
+                Token::U64(4),
+            ],
+            "unknown field index 4",
+        );
+    }
+
+    #[test]
+    fn skipped_index_is_unknown() {
+        #[derive(Debug, PartialEq, DeserializeIndexed)]
+        #[serde_indexed(auto_index, offset = 1, deny_unknown_fields)]
+        struct Strict {
+            #[serde(skip)]
+            ignored: u8,
+            value: u8,
+        }
+
+        assert_de_tokens_error::<Strict>(
+            &[Token::Map { len: None }, Token::U64(1)],
+            "unknown field index 1",
+        );
+    }
+
+    #[test]
+    fn empty_struct() {
+        #[derive(Debug, PartialEq, DeserializeIndexed)]
+        #[serde(deny_unknown_fields)]
+        struct Empty {}
+
+        #[derive(Debug, PartialEq, DeserializeIndexed)]
+        struct Permissive {}
+
+        // The value for the unknown index still has to be consumed by default.
+        let data = [0xa1, 0, 0x81, 1]; // {0: [1]}
+        assert_eq!(
+            serde_cbor::from_slice::<Permissive>(&data).unwrap(),
+            Permissive {}
+        );
+        serde_test::assert_de_tokens(&Empty {}, &[Token::Map { len: Some(0) }, Token::MapEnd]);
+        assert_de_tokens_error::<Empty>(
+            &[Token::Map { len: Some(1) }, Token::U64(0)],
+            "unknown field index 0",
+        );
+    }
+}

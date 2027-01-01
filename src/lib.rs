@@ -6,6 +6,7 @@
 
 - `auto_index`: Automatically assign indices to the fields based on the order in the source code.  It is recommended to instead use the `index` attribute for all fields to explicitly assign indices.
 - `offset = ?`: If `auto_index` is set, use the given index for the first field instead of starting with zero.
+- [`deny_unknown_fields`][deny-unknown-fields]: Reject unknown indices during deserialization. By default, their values are ignored. An index reserved by `skip` is also unknown.
 
 ### Field attributes
 
@@ -132,6 +133,7 @@ pub struct SomeKeys<'a> {
 
 [serialize]: https://docs.serde.rs/serde/ser/trait.Serialize.html
 [deserialize]: https://docs.serde.rs/serde/de/trait.Deserialize.html
+[deny-unknown-fields]: https://serde.rs/container-attrs.html#deny_unknown_fields
 [deserialize-with]: https://serde.rs/field-attrs.html#deserialize_with
 [serialize-with]: https://serde.rs/field-attrs.html#serialize_with
 [with]: https://serde.rs/field-attrs.html#with
@@ -443,24 +445,16 @@ pub fn derive_deserialize(input: TokenStream) -> TokenStream {
         &ident,
     );
 
-    let the_loop = if !input.fields.is_empty() {
-        // NB: In the previous "none_fields", we use the actual struct's
-        // keys as variable names. If the struct happens to have a key
-        // named "key", it would clash with __serde_indexed_internal_key,
-        // if that were named key.
+    let unknown_field = if input.attrs.deny_unknown_fields {
         quote! {
-            while let Some(__serde_indexed_internal_key) = map.next_key()? {
-                match __serde_indexed_internal_key {
-                    #(#match_fields)*
-                    _ => {
-                        // Ignore unknown keys by consuming their value
-                        let _ = map.next_value::<serde::de::IgnoredAny>()?;
-                    }
-                }
-            }
+            return Err(serde::de::Error::custom(::core::format_args!(
+                "unknown field index {}", __serde_indexed_internal_key
+            )));
         }
     } else {
-        quote! {}
+        quote! {
+            let _ = map.next_value::<serde::de::IgnoredAny>()?;
+        }
     };
 
     let res = quote! {
@@ -485,7 +479,13 @@ pub fn derive_deserialize(input: TokenStream) -> TokenStream {
                     {
                         #(#none_fields)*
 
-                        #the_loop
+                        // Avoid shadowing a field named `key` in the generated visitor.
+                        while let Some(__serde_indexed_internal_key) = map.next_key::<usize>()? {
+                            match __serde_indexed_internal_key {
+                                #(#match_fields)*
+                                _ => { #unknown_field }
+                            }
+                        }
 
                         #(#unwrap_expected_fields)*
 
