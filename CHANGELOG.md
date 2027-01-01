@@ -4,7 +4,9 @@
 
 [Unreleased]: https://github.com/trussed-dev/serde-indexed/compare/0.2.0...HEAD
 
--
+- Add support for `#[serde(deny_unknown_fields)]` ([#22][])
+
+[#22]: https://github.com/trussed-dev/serde-indexed/issues/22
 
 ## [v0.2.0][] (2025-06-05)
 

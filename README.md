@@ -26,6 +26,9 @@ pub struct SomeKeys {
 ```
 
 
+By default, `DeserializeIndexed` ignores unknown indices. Add
+`#[serde(deny_unknown_fields)]` to the struct to reject them instead.
+
 This was a nice opportunity to learn proc-macros, I roughly followed [`serde-repr`][serde-repr].
 
 To see some generated code, run `cargo expand --test basics`.
